@@ -213,7 +213,7 @@
 import { ref } from 'vue'
 import { useNuxtApp } from '#app'
 import { getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage'
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
+import { addDoc, collection, serverTimestamp, updateDoc, doc } from 'firebase/firestore'
 import { useGemWallet } from '~/composables/useGemWallet'
 import { stringToHex } from '~/utils/xrpl'
 
@@ -317,7 +317,8 @@ const mint = async () => {
       description: nftDescription.value,
       image: uploadedImageUrl.value,
       createdAt: serverTimestamp(),
-      network: 'xrpl-testnet'
+      network: 'xrpl-testnet',
+      txHash: null // Will be updated after minting
     })
 
     // 2) Build metadata URL (you can replace this with your own metadata host)
@@ -328,7 +329,13 @@ const mint = async () => {
     const hash = await mintNftWithUri(uriHex)
     txHash.value = hash || ''
 
-    // In a real app you would update the Firestore document with txHash here.
+    // 4) Update Firestore document with txHash
+    if (hash) {
+      await updateDoc(doc(db, 'nfts', docRef.id), {
+        txHash: hash,
+        mintedAt: serverTimestamp()
+      })
+    }
   } catch (e: any) {
     console.error(e)
     alert(e.message || 'Mint failed')
